@@ -50,6 +50,7 @@ public class SecurityConfig {
         .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/actuator/health").permitAll()
                 .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception
                 .authenticationEntryPoint((request, response, authException) -> {
