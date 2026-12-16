@@ -8,7 +8,7 @@ const axiosInstance = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 90000,
 });
 
 // Request interceptor: Attach JWT token from sessionStorage to protected requests
