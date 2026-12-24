@@ -32,7 +32,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<?> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
         Map<String, String> errors = new HashMap<>();
-        errors.put("paymentMethod", "Invalid payment method. Supported values are GPAY_UPI or CASH");
+        String detail = ex.getMessage();
+        if (detail != null && detail.contains("PaymentMethod")) {
+            errors.put("paymentMethod", "Invalid payment method. Supported values are GPAY_UPI or CASH");
+        } else {
+            errors.put("message", "Invalid or malformed request body.");
+        }
         return ResponseEntity.badRequest().body(errors);
     }
 
@@ -72,5 +77,12 @@ public ResponseEntity<?> handleInvalidCredentials(
     error.put("message", ex.getMessage());
 
     return ResponseEntity.status(401).body(error);
+}
+
+@ExceptionHandler(Exception.class)
+public ResponseEntity<?> handleGenericException(Exception ex) {
+    Map<String, String> error = new HashMap<>();
+    error.put("message", "An internal server error occurred. Please try again later.");
+    return ResponseEntity.status(500).body(error);
 }
 }
