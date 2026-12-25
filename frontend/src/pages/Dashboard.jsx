@@ -19,7 +19,7 @@ import SpendingChart from '../components/SpendingChart';
 import ExpenseTable from '../components/ExpenseTable';
 import ExpenseFormModal from '../components/ExpenseFormModal';
 import ConfirmDialog from '../components/ConfirmDialog';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { DashboardSkeleton } from '../components/SkeletonLoader';
 import Toast from '../components/Toast';
 import { formatINR } from '../utils/currency';
 import {
@@ -205,7 +205,7 @@ export const Dashboard = () => {
   };
 
   if (loading) {
-    return <LoadingSpinner message="Loading financial dashboard..." />;
+    return <DashboardSkeleton />;
   }
 
   return (
@@ -258,7 +258,7 @@ export const Dashboard = () => {
           value={summaryMetrics.totalExpenses}
           subtext="Cumulative expenditure"
           icon={Wallet}
-          color="emerald"
+          color="indigo"
         />
 
         <SummaryCard
@@ -396,7 +396,7 @@ export const Dashboard = () => {
                   <span className="summary-card-title">Total for Selected Day</span>
                   <div className="date-wise-amount">{formatINR(selectedDateTotal)}</div>
                 </div>
-                <div className="summary-card-icon emerald">
+                <div className="summary-card-icon indigo">
                   <CalendarCheck size={20} />
                 </div>
               </div>

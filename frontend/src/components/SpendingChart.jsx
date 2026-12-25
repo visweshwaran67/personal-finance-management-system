@@ -53,8 +53,8 @@ export const SpendingChart = ({ expenses = [] }) => {
   // Calculate scales for SVG rendering
   const width = 800;
   const height = 260;
-  const paddingX = 60;
-  const paddingTop = 30;
+  const paddingX = 68;
+  const paddingTop = 28;
   const paddingBottom = 40;
 
   const chartWidth = width - paddingX * 2;
@@ -63,7 +63,6 @@ export const SpendingChart = ({ expenses = [] }) => {
   const maxVal = Math.max(...chartData.map((d) => d.total), 100);
   const minVal = 0;
 
-  // Generate points
   const points = chartData.map((d, index) => {
     const x =
       chartData.length === 1
@@ -73,7 +72,6 @@ export const SpendingChart = ({ expenses = [] }) => {
     return { ...d, x, y };
   });
 
-  // Construct SVG path for line and area
   const pathD = points.reduce((acc, pt, idx) => {
     return idx === 0 ? `M ${pt.x} ${pt.y}` : `${acc} L ${pt.x} ${pt.y}`;
   }, '');
@@ -85,7 +83,6 @@ export const SpendingChart = ({ expenses = [] }) => {
         } Z`
       : '';
 
-  // Generate 4 horizontal gridlines
   const gridLines = [0, 0.33, 0.66, 1].map((ratio) => {
     const value = minVal + ratio * (maxVal - minVal);
     const y = paddingTop + chartHeight - ratio * chartHeight;
@@ -101,27 +98,26 @@ export const SpendingChart = ({ expenses = [] }) => {
             Timeline of {chartData.length} unique {chartData.length === 1 ? 'date' : 'dates'} with recorded expenditures
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-          <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'inline-block' }} />
-          <span>Expense Volume (₹)</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+          <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: '#635BFF', display: 'inline-block' }} />
+          <span>Daily Spend (₹)</span>
         </div>
       </div>
 
       <div style={{ position: 'relative', width: '100%', overflowX: 'auto', paddingBottom: '0.5rem' }}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          style={{ width: '100%', minWidth: '550px', height: 'auto', display: 'block' }}
+          style={{ width: '100%', minWidth: '520px', height: 'auto', display: 'block' }}
           role="img"
           aria-label="Spending trend line chart"
         >
           <defs>
-            <linearGradient id="spendingGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#059669" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#059669" stopOpacity="0.0" />
+            <linearGradient id="spendingGradientIndigo" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#635BFF" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#635BFF" stopOpacity="0.0" />
             </linearGradient>
           </defs>
 
-          {/* Grid lines and Y labels */}
           {gridLines.map((gl, i) => (
             <g key={i}>
               <line
@@ -129,7 +125,7 @@ export const SpendingChart = ({ expenses = [] }) => {
                 y1={gl.y}
                 x2={width - paddingX}
                 y2={gl.y}
-                stroke="#e2e8f0"
+                stroke="var(--border-color)"
                 strokeDasharray="4 4"
                 strokeWidth="1"
               />
@@ -138,7 +134,7 @@ export const SpendingChart = ({ expenses = [] }) => {
                 y={gl.y + 4}
                 textAnchor="end"
                 fontSize="11"
-                fill="#94a3b8"
+                fill="var(--text-light)"
                 fontWeight="500"
               >
                 {gl.value}
@@ -146,42 +142,38 @@ export const SpendingChart = ({ expenses = [] }) => {
             </g>
           ))}
 
-          {/* Area fill */}
-          {areaD && <path d={areaD} fill="url(#spendingGradient)" />}
+          {areaD && <path d={areaD} fill="url(#spendingGradientIndigo)" />}
 
-          {/* Main trend line */}
           {pathD && (
             <path
               d={pathD}
               fill="none"
-              stroke="#059669"
+              stroke="#635BFF"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
           )}
 
-          {/* Data Points */}
           {points.map((pt, idx) => (
             <g key={idx}>
               <circle
                 cx={pt.x}
                 cy={pt.y}
                 r={hoveredPoint?.date === pt.date ? 6 : 4}
-                fill="#ffffff"
-                stroke="#059669"
+                fill="#FFFFFF"
+                stroke="#635BFF"
                 strokeWidth={hoveredPoint?.date === pt.date ? 3 : 2}
                 style={{ cursor: 'pointer', transition: 'all 150ms ease' }}
                 onMouseEnter={() => setHoveredPoint(pt)}
                 onMouseLeave={() => setHoveredPoint(null)}
               />
-              {/* X Axis Label */}
               <text
                 x={pt.x}
                 y={height - 12}
                 textAnchor="middle"
                 fontSize="11"
-                fill="#64748b"
+                fill="var(--text-muted)"
                 fontWeight="500"
               >
                 {chartData.length > 8 && idx % Math.ceil(chartData.length / 8) !== 0 ? '' : pt.label}
@@ -190,7 +182,6 @@ export const SpendingChart = ({ expenses = [] }) => {
           ))}
         </svg>
 
-        {/* Floating Tooltip */}
         {hoveredPoint && (
           <div
             style={{
@@ -198,8 +189,8 @@ export const SpendingChart = ({ expenses = [] }) => {
               left: `${(hoveredPoint.x / width) * 100}%`,
               top: `${(hoveredPoint.y / height) * 100}%`,
               transform: 'translate(-50%, -120%)',
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
+              backgroundColor: '#101828',
+              color: '#FFFFFF',
               padding: '0.5rem 0.85rem',
               borderRadius: '8px',
               fontSize: '0.8rem',
@@ -210,8 +201,8 @@ export const SpendingChart = ({ expenses = [] }) => {
               border: '1px solid rgba(255, 255, 255, 0.12)',
             }}
           >
-            <div style={{ fontWeight: 600, color: '#e2e8f0' }}>{hoveredPoint.label}</div>
-            <div style={{ color: '#34d399', fontWeight: 800, fontSize: '0.95rem', marginTop: '2px' }}>
+            <div style={{ fontWeight: 600, color: '#D1D5DB' }}>{hoveredPoint.label}</div>
+            <div style={{ color: '#A5B4FC', fontWeight: 800, fontSize: '0.95rem', marginTop: '2px' }}>
               {formatINR(hoveredPoint.total)}
             </div>
           </div>

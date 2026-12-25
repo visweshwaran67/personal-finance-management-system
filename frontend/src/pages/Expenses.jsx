@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   PlusCircle,
   Search,
@@ -12,11 +13,12 @@ import { expenseApi } from '../api/expenseApi';
 import ExpenseTable from '../components/ExpenseTable';
 import ExpenseFormModal from '../components/ExpenseFormModal';
 import ConfirmDialog from '../components/ConfirmDialog';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { TableSkeleton } from '../components/SkeletonLoader';
 import Toast from '../components/Toast';
 import { formatINR } from '../utils/currency';
 
 export const Expenses = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
@@ -68,6 +70,16 @@ export const Expenses = () => {
   useEffect(() => {
     fetchExpenses();
   }, [fetchExpenses]);
+
+  // Open Add Expense modal if navigated with ?add=1
+  useEffect(() => {
+    if (searchParams.get('add') === '1') {
+      setSelectedExpense(null);
+      setModalError(null);
+      setIsModalOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // Filtered & Sorted list
   const filteredExpenses = useMemo(() => {
@@ -190,7 +202,7 @@ export const Expenses = () => {
   );
 
   if (loading) {
-    return <LoadingSpinner message="Loading expense management..." />;
+    return <TableSkeleton />;
   }
 
   return (
