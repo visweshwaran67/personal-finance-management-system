@@ -4,13 +4,13 @@ FROM maven:3.9-eclipse-temurin-17 AS build
 
 WORKDIR /app
 
-# Copy only pom.xml first to leverage Docker layer caching for dependencies
+# Copy Maven settings (Google Asia-Pacific Maven Central mirror) and pom.xml first
+COPY .mvn/settings.xml ./.mvn/settings.xml
 COPY pom.xml .
 
-# Pre-fetch dependencies into BuildKit cache mount with throttled threads and retries
-# to avoid Maven Central HTTP 429 rate limits on shared CI/CD runners
+# Pre-fetch dependencies & plugins into BuildKit cache mount using the mirror
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B \
+    mvn -B -s .mvn/settings.xml \
       -Dmaven.artifact.threads=2 \
       -Dmaven.wagon.http.retryHandler.count=5 \
       -Dmaven.wagon.http.pool=false \
@@ -19,10 +19,10 @@ RUN --mount=type=cache,target=/root/.m2 \
 # Copy application source after dependencies are cached
 COPY src ./src
 
-# Build using cached .m2 repository (prefer offline mode first, fallback to online with retries)
+# Build using cached .m2 repository (prefer offline mode first, fallback to mirror with retries)
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -o clean package -DskipTests || \
-    mvn -B -Dmaven.artifact.threads=2 -Dmaven.wagon.http.retryHandler.count=5 clean package -DskipTests
+    mvn -B -s .mvn/settings.xml -o clean package -DskipTests || \
+    mvn -B -s .mvn/settings.xml -Dmaven.artifact.threads=2 -Dmaven.wagon.http.retryHandler.count=5 clean package -DskipTests
 
 FROM eclipse-temurin:17-jre
 
