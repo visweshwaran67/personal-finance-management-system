@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertCircle,
+  Download,
 } from 'lucide-react';
 import { expenseApi } from '../api/expenseApi';
 import ExpenseTable from '../components/ExpenseTable';
@@ -16,6 +17,11 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import { TableSkeleton } from '../components/SkeletonLoader';
 import Toast from '../components/Toast';
 import { formatINR } from '../utils/currency';
+import {
+  ALL_CATEGORIES,
+  getTransactionType,
+  exportTransactionsToCsv,
+} from '../utils/transactionMeta';
 
 export const Expenses = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -25,10 +31,12 @@ export const Expenses = () => {
 
   // Filters and Sorting
   const [searchTerm, setSearchTerm] = useState('');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [paymentMethodFilter, setPaymentMethodFilter] = useState('ALL');
-  const [sortBy, setSortBy] = useState('date-desc'); // 'date-desc', 'date-asc', 'amount-desc', 'amount-asc'
+  const [sortBy, setSortBy] = useState('date-desc');
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -61,7 +69,7 @@ export const Expenses = () => {
       const data = await expenseApi.getAllExpenses();
       setExpenses(Array.isArray(data) ? data : []);
     } catch (err) {
-      setFetchError(err.normalizedMessage || 'Failed to load expenses. Please try again.');
+      setFetchError(err.normalizedMessage || 'Failed to load transactions. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -71,7 +79,7 @@ export const Expenses = () => {
     fetchExpenses();
   }, [fetchExpenses]);
 
-  // Open Add Expense modal if navigated with ?add=1
+  // Open Add Modal if navigated with ?add=1
   useEffect(() => {
     if (searchParams.get('add') === '1') {
       setSelectedExpense(null);
@@ -85,30 +93,35 @@ export const Expenses = () => {
   const filteredExpenses = useMemo(() => {
     let result = [...expenses];
 
-    // Search by description
     if (searchTerm.trim()) {
       const term = searchTerm.toLowerCase().trim();
-      result = result.filter((item) =>
-        (item.description || '').toLowerCase().includes(term)
+      result = result.filter(
+        (item) =>
+          (item.description || '').toLowerCase().includes(term) ||
+          (item.notes || '').toLowerCase().includes(term)
       );
     }
 
-    // Filter by start date
+    if (typeFilter !== 'ALL') {
+      result = result.filter((item) => getTransactionType(item) === typeFilter);
+    }
+
+    if (categoryFilter !== 'ALL') {
+      result = result.filter((item) => (item.category || 'OTHER') === categoryFilter);
+    }
+
     if (startDate) {
       result = result.filter((item) => item.date && item.date >= startDate);
     }
 
-    // Filter by end date
     if (endDate) {
       result = result.filter((item) => item.date && item.date <= endDate);
     }
 
-    // Filter by payment method
     if (paymentMethodFilter && paymentMethodFilter !== 'ALL') {
       result = result.filter((item) => item.paymentMethod === paymentMethodFilter);
     }
 
-    // Sort
     result.sort((a, b) => {
       if (sortBy === 'date-desc') {
         const diff = new Date(b.date || 0) - new Date(a.date || 0);
@@ -128,65 +141,78 @@ export const Expenses = () => {
     });
 
     return result;
-  }, [expenses, searchTerm, startDate, endDate, paymentMethodFilter, sortBy]);
+  }, [expenses, searchTerm, typeFilter, categoryFilter, startDate, endDate, paymentMethodFilter, sortBy]);
 
-  // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, startDate, endDate, paymentMethodFilter, sortBy]);
+  }, [searchTerm, typeFilter, categoryFilter, startDate, endDate, paymentMethodFilter, sortBy]);
 
-  // Pagination calculation
   const totalPages = Math.ceil(filteredExpenses.length / itemsPerPage) || 1;
   const paginatedExpenses = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     return filteredExpenses.slice(startIndex, startIndex + itemsPerPage);
   }, [filteredExpenses, currentPage, itemsPerPage]);
 
-  // Filtered sum calculation
-  const filteredTotal = useMemo(() => {
-    return filteredExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const filteredSummary = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    filteredExpenses.forEach((item) => {
+      const amt = Number(item.amount) || 0;
+      if (getTransactionType(item) === 'INCOME') income += amt;
+      else expense += amt;
+    });
+    return { income, expense };
   }, [filteredExpenses]);
 
-  // Handle Add / Edit Submission
   const handleFormSubmit = async (formData) => {
     setIsSubmitting(true);
     setModalError(null);
     try {
       if (selectedExpense && selectedExpense.id) {
         await expenseApi.updateExpense(selectedExpense.id, formData);
-        showToast('Expense updated successfully!');
+        showToast('Transaction updated successfully!');
       } else {
         await expenseApi.createExpense(formData);
-        showToast('Expense created successfully!');
+        showToast('Transaction saved successfully!');
       }
       setIsModalOpen(false);
       setSelectedExpense(null);
       await fetchExpenses();
     } catch (err) {
-      setModalError(err.normalizedMessage || 'Failed to save expense. Please check input values.');
+      setModalError(err.normalizedMessage || 'Failed to save transaction. Please check input values.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Handle Delete Confirmation
   const handleDeleteConfirm = async () => {
     if (!deleteExpenseItem) return;
     setIsDeleting(true);
     try {
       await expenseApi.deleteExpense(deleteExpenseItem.id);
-      showToast('Expense deleted successfully!');
+      showToast('Transaction deleted successfully!');
       setDeleteExpenseItem(null);
       await fetchExpenses();
     } catch (err) {
-      showToast(err.normalizedMessage || 'Failed to delete expense.', 'error');
+      showToast(err.normalizedMessage || 'Failed to delete transaction.', 'error');
     } finally {
       setIsDeleting(false);
     }
   };
 
+  const handleExportCsv = () => {
+    if (filteredExpenses.length === 0) {
+      showToast('No transactions available to export.', 'error');
+      return;
+    }
+    exportTransactionsToCsv(filteredExpenses);
+    showToast(`Exported ${filteredExpenses.length} transactions to CSV.`);
+  };
+
   const clearFilters = () => {
     setSearchTerm('');
+    setTypeFilter('ALL');
+    setCategoryFilter('ALL');
     setStartDate('');
     setEndDate('');
     setPaymentMethodFilter('ALL');
@@ -195,6 +221,8 @@ export const Expenses = () => {
 
   const hasActiveFilters = Boolean(
     searchTerm ||
+    typeFilter !== 'ALL' ||
+    categoryFilter !== 'ALL' ||
     startDate ||
     endDate ||
     paymentMethodFilter !== 'ALL' ||
@@ -207,7 +235,6 @@ export const Expenses = () => {
 
   return (
     <div>
-      {/* Toast Notification */}
       {toast && (
         <div className="toast-container">
           <Toast
@@ -218,23 +245,37 @@ export const Expenses = () => {
         </div>
       )}
 
-      {/* Header and Add Action */}
+      {/* Header and Actions */}
       <div className="section-header">
         <div>
-          <h2 className="section-title">All Expenses</h2>
+          <h2 className="section-title">Transaction History</h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
             <p className="section-subtitle" style={{ margin: 0 }}>
               Showing {filteredExpenses.length} of {expenses.length} total items
             </p>
-            {hasActiveFilters && (
-              <span className="badge badge-emerald" style={{ fontSize: '0.775rem', padding: '0.15rem 0.55rem' }}>
-                Filtered Total: {formatINR(filteredTotal)}
+            {filteredSummary.expense > 0 && (
+              <span className="badge badge-indigo">
+                Expenses: {formatINR(filteredSummary.expense)}
+              </span>
+            )}
+            {filteredSummary.income > 0 && (
+              <span className="badge badge-cash">
+                Income: {formatINR(filteredSummary.income)}
               </span>
             )}
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            onClick={handleExportCsv}
+            className="btn btn-secondary"
+            title="Export filtered transactions to CSV"
+            aria-label="Export to CSV"
+          >
+            <Download size={15} />
+            <span>Export CSV</span>
+          </button>
           <button
             onClick={fetchExpenses}
             className="btn btn-secondary"
@@ -253,7 +294,7 @@ export const Expenses = () => {
             className="btn btn-primary"
           >
             <PlusCircle size={16} />
-            <span>Add Expense</span>
+            <span>Add Transaction</span>
           </button>
         </div>
       </div>
@@ -279,12 +320,12 @@ export const Expenses = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
             gap: '0.85rem',
             alignItems: 'center',
           }}
         >
-          {/* Search by Description */}
+          {/* Search */}
           <div style={{ position: 'relative' }}>
             <Search
               size={16}
@@ -300,83 +341,88 @@ export const Expenses = () => {
               type="text"
               className="form-control"
               style={{ paddingLeft: '2.2rem' }}
-              placeholder="Search by description..."
+              placeholder="Search description or notes..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              aria-label="Search expenses by description"
+              aria-label="Search transactions"
             />
           </div>
 
-          {/* Start Date */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', minWidth: '40px' }}>
-              From:
-            </span>
-            <input
-              type="date"
-              className="form-control"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              title="Filter from start date"
-              aria-label="Filter from start date"
-            />
-          </div>
+          {/* Type Filter */}
+          <select
+            className="form-control"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            aria-label="Filter by transaction type"
+          >
+            <option value="ALL">All Types</option>
+            <option value="EXPENSE">Expenses Only</option>
+            <option value="INCOME">Income Only</option>
+          </select>
 
-          {/* End Date */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', minWidth: '25px' }}>
-              To:
-            </span>
-            <input
-              type="date"
-              className="form-control"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              title="Filter up to end date"
-              aria-label="Filter up to end date"
-            />
-          </div>
+          {/* Category Filter */}
+          <select
+            className="form-control"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label="Filter by category"
+          >
+            <option value="ALL">All Categories</option>
+            {ALL_CATEGORIES.map((cat) => (
+              <option key={cat.value} value={cat.value}>
+                {cat.label}
+              </option>
+            ))}
+          </select>
 
           {/* Payment Method Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', minWidth: '55px' }}>
-              Method:
-            </span>
-            <select
-              className="form-control"
-              value={paymentMethodFilter}
-              onChange={(e) => setPaymentMethodFilter(e.target.value)}
-              title="Filter by payment method"
-              aria-label="Filter by payment method"
-            >
-              <option value="ALL">All Methods</option>
-              <option value="GPAY_UPI">GPay / UPI</option>
-              <option value="CASH">Cash</option>
-            </select>
-          </div>
+          <select
+            className="form-control"
+            value={paymentMethodFilter}
+            onChange={(e) => setPaymentMethodFilter(e.target.value)}
+            aria-label="Filter by payment method"
+          >
+            <option value="ALL">All Methods</option>
+            <option value="GPAY_UPI">GPay / UPI</option>
+            <option value="CASH">Cash</option>
+          </select>
 
-          {/* Sort By Dropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', minWidth: '35px' }}>
-              Sort:
-            </span>
-            <select
-              className="form-control"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              aria-label="Sort expenses by"
-            >
-              <option value="date-desc">Date (Newest First)</option>
-              <option value="date-asc">Date (Oldest First)</option>
-              <option value="amount-desc">Amount (High to Low)</option>
-              <option value="amount-asc">Amount (Low to High)</option>
-            </select>
-          </div>
+          {/* Start Date */}
+          <input
+            type="date"
+            className="form-control"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            title="From date"
+            aria-label="Filter from start date"
+          />
+
+          {/* End Date */}
+          <input
+            type="date"
+            className="form-control"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            title="To date"
+            aria-label="Filter up to end date"
+          />
+
+          {/* Sort */}
+          <select
+            className="form-control"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            aria-label="Sort transactions"
+          >
+            <option value="date-desc">Date (Newest First)</option>
+            <option value="date-asc">Date (Oldest First)</option>
+            <option value="amount-desc">Amount (High to Low)</option>
+            <option value="amount-asc">Amount (Low to High)</option>
+          </select>
         </div>
 
-        {/* Clear Filters Indicator */}
         {hasActiveFilters && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button
               onClick={clearFilters}
               style={{
@@ -386,9 +432,6 @@ export const Expenses = () => {
                 fontSize: '0.8125rem',
                 color: 'var(--danger)',
                 fontWeight: 600,
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
               }}
               aria-label="Reset all filters"
             >
@@ -410,8 +453,8 @@ export const Expenses = () => {
         onDelete={(item) => setDeleteExpenseItem(item)}
         emptyMessage={
           hasActiveFilters
-            ? 'No expenses matched your filter criteria. Try resetting filters.'
-            : 'No expenses have been recorded yet. Click "Add Expense" to get started!'
+            ? 'No transactions matched your filter criteria. Try resetting filters.'
+            : 'No transactions have been recorded yet. Click "Add Transaction" to get started!'
         }
       />
 
@@ -429,7 +472,7 @@ export const Expenses = () => {
           }}
         >
           <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-            Showing {((currentPage - 1) * itemsPerPage) + 1}–{Math.min(currentPage * itemsPerPage, filteredExpenses.length)} of {filteredExpenses.length} expenses
+            Showing {((currentPage - 1) * itemsPerPage) + 1}–{Math.min(currentPage * itemsPerPage, filteredExpenses.length)} of {filteredExpenses.length} transactions
           </span>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -472,7 +515,6 @@ export const Expenses = () => {
         </div>
       )}
 
-      {/* Add / Edit Modal */}
       <ExpenseFormModal
         isOpen={isModalOpen}
         onClose={() => {
@@ -485,11 +527,10 @@ export const Expenses = () => {
         serverError={modalError}
       />
 
-      {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={Boolean(deleteExpenseItem)}
-        title="Delete Expense"
-        message="Are you sure you want to delete this expense record? This action will permanently remove it from your account."
+        title="Delete Transaction"
+        message="Are you sure you want to delete this transaction record? This action will permanently remove it from your account."
         itemDescription={deleteExpenseItem ? `${deleteExpenseItem.description} (${formatINR(deleteExpenseItem.amount)})` : ''}
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteExpenseItem(null)}

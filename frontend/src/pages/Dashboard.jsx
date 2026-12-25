@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   Wallet,
   Receipt,
-  Clock,
-  CalendarDays,
+  TrendingUp,
+  TrendingDown,
+  PiggyBank,
   CalendarCheck,
   Calendar,
   PlusCircle,
@@ -30,6 +31,7 @@ import {
   getCurrentMonthName,
   getCurrentYearMonth,
 } from '../utils/date';
+import { getTransactionType } from '../utils/transactionMeta';
 
 export const Dashboard = () => {
   const { user } = useAuth();
@@ -37,7 +39,7 @@ export const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
 
-  // Selected date for date-wise tracking (defaults to today's local date)
+  // Selected date for date-wise expense tracking (defaults to today's local date)
   const [selectedDate, setSelectedDate] = useState(() => getTodayString());
 
   // Modal and action states
@@ -67,7 +69,7 @@ export const Dashboard = () => {
       const data = await expenseApi.getAllExpenses();
       setExpenses(Array.isArray(data) ? data : []);
     } catch (err) {
-      const msg = err.normalizedMessage || 'Failed to load expense records. Please try again.';
+      const msg = err.normalizedMessage || 'Failed to load financial records. Please try again.';
       setFetchError(msg);
     } finally {
       setLoading(false);
@@ -78,64 +80,69 @@ export const Dashboard = () => {
     fetchExpenses();
   }, [fetchExpenses]);
 
+  // Separate expense-only records for spending chart & daily expense tracker
+  const expenseOnlyRecords = useMemo(
+    () => expenses.filter((item) => getTransactionType(item) === 'EXPENSE'),
+    [expenses]
+  );
+
   // Compute Summary Card Metrics based strictly on actual backend data
   const summaryMetrics = useMemo(() => {
-    if (!expenses || expenses.length === 0) {
-      return {
-        totalExpenses: '₹0.00',
-        count: 0,
-        thisMonthSpending: '₹0.00',
-        thisMonthSub: `${getCurrentMonthName()} • 0 transactions`,
-        mostRecentText: 'None recorded',
-        mostRecentSub: 'No recent expenses',
-      };
-    }
-
-    const count = expenses.length;
-    const total = expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-
-    // Calculate This Month's Spending (current local calendar month and year)
     const currentYearMonth = getCurrentYearMonth();
-    const thisMonthExpenses = expenses.filter(
-      (item) => item.date && item.date.startsWith(currentYearMonth)
-    );
-    const thisMonthTotal = thisMonthExpenses.reduce(
-      (sum, item) => sum + (Number(item.amount) || 0),
-      0
-    );
     const monthName = getCurrentMonthName();
-    const thisMonthCount = thisMonthExpenses.length;
-    const thisMonthSub = `${monthName} • ${thisMonthCount} ${thisMonthCount === 1 ? 'transaction' : 'transactions'}`;
 
-    // Find most recent expense by date
-    const sorted = [...expenses].sort(compareExpensesByDateDesc);
-    const latest = sorted[0];
+    let totalIncome = 0;
+    let totalExpenses = 0;
+    let monthIncome = 0;
+    let monthExpenses = 0;
+
+    expenses.forEach((item) => {
+      const amt = Number(item.amount) || 0;
+      const isIncome = getTransactionType(item) === 'INCOME';
+      const isThisMonth = Boolean(item.date && item.date.startsWith(currentYearMonth));
+
+      if (isIncome) {
+        totalIncome += amt;
+        if (isThisMonth) monthIncome += amt;
+      } else {
+        totalExpenses += amt;
+        if (isThisMonth) monthExpenses += amt;
+      }
+    });
+
+    const totalBalance = totalIncome - totalExpenses;
+    const monthlySavings = monthIncome - monthExpenses;
+    const savingsRate =
+      monthIncome > 0 ? Math.round((monthlySavings / monthIncome) * 100) : null;
 
     return {
-      totalExpenses: formatINR(total),
-      count,
-      thisMonthSpending: formatINR(thisMonthTotal),
-      thisMonthSub,
-      mostRecentText: latest ? formatINR(latest.amount) : 'None',
-      mostRecentSub: latest ? `${latest.description} (${formatDisplayDate(latest.date)})` : 'No recent expenses',
+      totalBalance: formatINR(totalBalance),
+      balanceSub: `${expenses.length} total ${expenses.length === 1 ? 'transaction' : 'transactions'}`,
+      totalIncome: formatINR(totalIncome),
+      incomeSub: `${monthName}: ${formatINR(monthIncome)}`,
+      totalExpenses: formatINR(totalExpenses),
+      expenseSub: `${monthName}: ${formatINR(monthExpenses)}`,
+      monthlySavings: formatINR(monthlySavings),
+      savingsSub:
+        savingsRate !== null
+          ? `${savingsRate}% savings rate (${monthName})`
+          : `${monthName} net cashflow`,
     };
   }, [expenses]);
 
-  // Derived Date-Wise Calculations
+  // Derived Date-Wise Calculations (for expenses on selected date)
   const isSelectedDateToday = isToday(selectedDate);
   const selectedDateFormatted = formatDisplayDate(selectedDate);
   const selectedDateHeaderDisplay = isSelectedDateToday
     ? `Today, ${selectedDateFormatted}`
     : selectedDateFormatted;
 
-  // Filter expenses strictly for the selected date, sorted newest first
   const selectedDateExpenses = useMemo(() => {
-    return expenses
+    return expenseOnlyRecords
       .filter((item) => item.date === selectedDate)
       .sort((a, b) => (b.id || 0) - (a.id || 0));
-  }, [expenses, selectedDate]);
+  }, [expenseOnlyRecords, selectedDate]);
 
-  // Sum of expenses for the selected date
   const selectedDateTotal = useMemo(() => {
     return selectedDateExpenses.reduce(
       (sum, item) => sum + (Number(item.amount) || 0),
@@ -143,44 +150,42 @@ export const Dashboard = () => {
     );
   }, [selectedDateExpenses]);
 
-  // Recent 5 expenses sorted by date descending
-  const recentExpenses = useMemo(() => {
+  // Recent 5 transactions (both income and expense) sorted by date descending
+  const recentTransactions = useMemo(() => {
     return [...expenses].sort(compareExpensesByDateDesc).slice(0, 5);
   }, [expenses]);
 
-  // Handle Add/Edit Form submission
   const handleFormSubmit = async (formData) => {
     setIsSubmitting(true);
     setModalError(null);
     try {
       if (selectedExpense && selectedExpense.id) {
         await expenseApi.updateExpense(selectedExpense.id, formData);
-        showToast('Expense updated successfully!');
+        showToast('Transaction updated successfully!');
       } else {
         await expenseApi.createExpense(formData);
-        showToast('Expense created successfully!');
+        showToast('Transaction saved successfully!');
       }
       setIsModalOpen(false);
       setSelectedExpense(null);
       await fetchExpenses();
     } catch (err) {
-      setModalError(err.normalizedMessage || 'Failed to save expense. Please check input values.');
+      setModalError(err.normalizedMessage || 'Failed to save transaction. Please check input values.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Handle Delete Confirmation
   const handleDeleteConfirm = async () => {
     if (!deleteExpenseItem) return;
     setIsDeleting(true);
     try {
       await expenseApi.deleteExpense(deleteExpenseItem.id);
-      showToast('Expense deleted successfully!');
+      showToast('Transaction deleted successfully!');
       setDeleteExpenseItem(null);
       await fetchExpenses();
     } catch (err) {
-      showToast(err.normalizedMessage || 'Failed to delete expense.', 'error');
+      showToast(err.normalizedMessage || 'Failed to delete transaction.', 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -193,7 +198,7 @@ export const Dashboard = () => {
   };
 
   const openAddModalForDate = (date) => {
-    setSelectedExpense({ date });
+    setSelectedExpense({ date, type: 'EXPENSE' });
     setModalError(null);
     setIsModalOpen(true);
   };
@@ -210,7 +215,6 @@ export const Dashboard = () => {
 
   return (
     <div>
-      {/* Toast Notification */}
       {toast && (
         <div className="toast-container">
           <Toast
@@ -224,8 +228,8 @@ export const Dashboard = () => {
       {/* Top Welcome & Action Bar */}
       <div className="dashboard-welcome">
         <div>
-          <h2 className="welcome-title">Welcome back, {user?.username || 'User'} 👋</h2>
-          <p className="welcome-subtitle">Here is your financial snapshot and recent expenditures.</p>
+          <h2 className="welcome-title">Welcome back, {user?.username || 'User'}</h2>
+          <p className="welcome-subtitle">Real-time financial overview from your recorded transactions.</p>
         </div>
         <div className="dashboard-actions">
           <button
@@ -239,7 +243,7 @@ export const Dashboard = () => {
           </button>
           <button onClick={openAddModal} className="btn btn-primary">
             <PlusCircle size={16} />
-            <span>Add Expense</span>
+            <span>Add Transaction</span>
           </button>
         </div>
       </div>
@@ -251,38 +255,38 @@ export const Dashboard = () => {
         </div>
       )}
 
-      {/* 4 Summary Cards */}
+      {/* 4 Financial Summary Cards */}
       <div className="summary-grid">
         <SummaryCard
-          title="Total Expenses"
-          value={summaryMetrics.totalExpenses}
-          subtext="Cumulative expenditure"
+          title="Net Balance"
+          value={summaryMetrics.totalBalance}
+          subtext={summaryMetrics.balanceSub}
           icon={Wallet}
           color="indigo"
         />
 
         <SummaryCard
-          title="This Month's Spending"
-          value={summaryMetrics.thisMonthSpending}
-          subtext={summaryMetrics.thisMonthSub}
-          icon={CalendarDays}
-          color="blue"
+          title="Total Income"
+          value={summaryMetrics.totalIncome}
+          subtext={summaryMetrics.incomeSub}
+          icon={TrendingUp}
+          color="green"
         />
 
         <SummaryCard
-          title="Number of Transactions"
-          value={summaryMetrics.count}
-          subtext="Recorded expense items"
-          icon={Receipt}
+          title="Total Expenses"
+          value={summaryMetrics.totalExpenses}
+          subtext={summaryMetrics.expenseSub}
+          icon={TrendingDown}
           color="amber"
         />
 
         <SummaryCard
-          title="Most Recent Expense"
-          value={summaryMetrics.mostRecentText}
-          subtext={summaryMetrics.mostRecentSub}
-          icon={Clock}
-          color="navy"
+          title="Monthly Savings"
+          value={summaryMetrics.monthlySavings}
+          subtext={summaryMetrics.savingsSub}
+          icon={PiggyBank}
+          color="blue"
         />
       </div>
 
@@ -339,7 +343,6 @@ export const Dashboard = () => {
 
         {/* 2-Column Responsive Layout: Expense List & Total for Selected Day */}
         <div className="date-wise-container">
-          {/* Left Column: Date-Specific Expense Table or Empty State */}
           <div className="date-wise-list">
             {selectedDateExpenses.length === 0 ? (
               <div
@@ -355,7 +358,7 @@ export const Dashboard = () => {
                 </div>
                 <h4 className="empty-state-title">No expenses recorded for this date</h4>
                 <p className="empty-state-text">
-                  No transactions were logged for <strong>{selectedDateHeaderDisplay}</strong>. You can record a new transaction or view today's expenses.
+                  No expenses were logged for <strong>{selectedDateHeaderDisplay}</strong>. You can record a new transaction or view today's expenses.
                 </p>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center' }}>
                   <button
@@ -388,7 +391,6 @@ export const Dashboard = () => {
             )}
           </div>
 
-          {/* Right Column: Total for Selected Day Summary Card */}
           <div className="date-wise-summary">
             <div className="date-wise-summary-card">
               <div className="date-wise-summary-top">
@@ -413,7 +415,7 @@ export const Dashboard = () => {
                 <div className="date-wise-meta-row">
                   <span className="date-wise-meta-label">
                     <Receipt size={14} />
-                    <span>Transactions</span>
+                    <span>Expenses</span>
                   </span>
                   <span className="date-wise-meta-value">
                     {selectedDateExpenses.length} {selectedDateExpenses.length === 1 ? 'item' : 'items'}
@@ -436,14 +438,14 @@ export const Dashboard = () => {
       </div>
 
       {/* Spending Over Time Visualization */}
-      <SpendingChart expenses={expenses} />
+      <SpendingChart expenses={expenseOnlyRecords} />
 
       {/* Recent Transactions Section */}
       <div style={{ marginTop: '2.25rem' }}>
         <div className="section-header">
           <div>
             <h3 className="section-title">Recent Transactions</h3>
-            <p className="section-subtitle">Your latest 5 expense activities</p>
+            <p className="section-subtitle">Your latest 5 recorded activities</p>
           </div>
           {expenses.length > 5 && (
             <Link
@@ -451,21 +453,20 @@ export const Dashboard = () => {
               className="btn btn-secondary"
               style={{ fontSize: '0.8125rem', padding: '0.45rem 0.9rem', gap: '0.4rem' }}
             >
-              <span>View All Expenses</span>
+              <span>View All Transactions</span>
               <ArrowRight size={14} />
             </Link>
           )}
         </div>
 
         <ExpenseTable
-          expenses={recentExpenses}
+          expenses={recentTransactions}
           onEdit={openEditModal}
           onDelete={(item) => setDeleteExpenseItem(item)}
-          emptyMessage="No recent transactions to display. Click 'Add Expense' above to log your first transaction."
+          emptyMessage="No recent transactions to display. Click 'Add Transaction' above to log your first entry."
         />
       </div>
 
-      {/* Add / Edit Expense Modal */}
       <ExpenseFormModal
         isOpen={isModalOpen}
         onClose={() => {
@@ -478,11 +479,10 @@ export const Dashboard = () => {
         serverError={modalError}
       />
 
-      {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={Boolean(deleteExpenseItem)}
-        title="Delete Expense"
-        message="Are you sure you want to delete this expense record? This will permanently remove it from your account and update your dashboard totals."
+        title="Delete Transaction"
+        message="Are you sure you want to delete this transaction record? This will permanently remove it from your account and update your dashboard totals."
         itemDescription={deleteExpenseItem ? `${deleteExpenseItem.description} (${formatINR(deleteExpenseItem.amount)})` : ''}
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteExpenseItem(null)}

@@ -26,6 +26,15 @@ function parseJwtPayload(token) {
   }
 }
 
+function buildUserFromPayload(payload, fallbackUsername = 'User') {
+  return {
+    id: null,
+    username: payload?.sub || fallbackUsername,
+    email: payload?.email || null,
+    role: payload?.role || 'USER',
+  };
+}
+
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => sessionStorage.getItem('token'));
   const [user, setUser] = useState(() => {
@@ -33,10 +42,7 @@ export const AuthProvider = ({ children }) => {
     if (storedToken) {
       const payload = parseJwtPayload(storedToken);
       if (payload) {
-        return {
-          username: payload.sub || 'User',
-          role: payload.role || 'USER',
-        };
+        return buildUserFromPayload(payload);
       }
     }
     return null;
@@ -49,19 +55,14 @@ export const AuthProvider = ({ children }) => {
     if (storedToken) {
       const payload = parseJwtPayload(storedToken);
       if (payload) {
-        // Check if token has expired
         const now = Math.floor(Date.now() / 1000);
         if (payload.exp && payload.exp < now) {
-          // Token expired
           sessionStorage.removeItem('token');
           setToken(null);
           setUser(null);
         } else {
           setToken(storedToken);
-          setUser({
-            username: payload.sub || 'User',
-            role: payload.role || 'USER',
-          });
+          setUser(buildUserFromPayload(payload));
         }
       } else {
         sessionStorage.removeItem('token');
@@ -71,6 +72,31 @@ export const AuthProvider = ({ children }) => {
     }
     setLoading(false);
   }, []);
+
+  // Hydrate full safe profile (id, username, email, role) when authenticated
+  useEffect(() => {
+    let cancelled = false;
+    if (token && !user?.id) {
+      authApi
+        .getProfile()
+        .then((profile) => {
+          if (!cancelled && profile) {
+            setUser({
+              id: profile.id ?? null,
+              username: profile.username || user?.username || 'User',
+              email: profile.email || null,
+              role: profile.role || user?.role || 'USER',
+            });
+          }
+        })
+        .catch(() => {
+          // Keep JWT-derived user state if profile endpoint is temporarily unreachable
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   // Listen for session expiration events from axios interceptor
   useEffect(() => {
@@ -87,20 +113,17 @@ export const AuthProvider = ({ children }) => {
 
   /**
    * Log in user
-   * @param {string} username
+   * @param {string} usernameOrEmail
    * @param {string} password
    */
-  const login = async (username, password) => {
-    const data = await authApi.login({ username, password });
+  const login = async (usernameOrEmail, password) => {
+    const data = await authApi.login({ username: usernameOrEmail, password });
     if (data && data.token) {
       sessionStorage.setItem('token', data.token);
       setToken(data.token);
 
       const payload = parseJwtPayload(data.token);
-      const authenticatedUser = {
-        username: payload?.sub || username,
-        role: payload?.role || 'USER',
-      };
+      const authenticatedUser = buildUserFromPayload(payload, usernameOrEmail);
       setUser(authenticatedUser);
       return authenticatedUser;
     } else {

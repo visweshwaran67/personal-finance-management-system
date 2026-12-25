@@ -3,7 +3,9 @@ package com.vichu.personal_finance.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import com.vichu.personal_finance.entity.ExpenseCategory;
 import com.vichu.personal_finance.entity.PaymentMethod;
+import com.vichu.personal_finance.entity.TransactionType;
 
 public class ExpenseResponse {
 
@@ -12,6 +14,9 @@ public class ExpenseResponse {
     private LocalDate date;
     private String description;
     private PaymentMethod paymentMethod;
+    private TransactionType type;
+    private ExpenseCategory category;
+    private String notes;
 
     public Long getId() {
         return id;
@@ -51,5 +56,29 @@ public class ExpenseResponse {
 
     public void setPaymentMethod(PaymentMethod paymentMethod) {
         this.paymentMethod = paymentMethod;
+    }
+
+    public TransactionType getType() {
+        return type;
+    }
+
+    public void setType(TransactionType type) {
+        this.type = type;
+    }
+
+    public ExpenseCategory getCategory() {
+        return category;
+    }
+
+    public void setCategory(ExpenseCategory category) {
+        this.category = category;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 }

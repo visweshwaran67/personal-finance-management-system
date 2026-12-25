@@ -3,11 +3,14 @@ package com.vichu.personal_finance.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import com.vichu.personal_finance.entity.ExpenseCategory;
 import com.vichu.personal_finance.entity.PaymentMethod;
+import com.vichu.personal_finance.entity.TransactionType;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 public class ExpenseRequest {
 
@@ -22,6 +25,13 @@ public class ExpenseRequest {
 
     @NotNull(message = "Payment method is required")
     private PaymentMethod paymentMethod;
+
+    private TransactionType type;
+
+    private ExpenseCategory category;
+
+    @Size(max = 500, message = "Notes cannot exceed 500 characters")
+    private String notes;
 
     public BigDecimal getAmount() {
         return amount;
@@ -53,5 +63,29 @@ public class ExpenseRequest {
 
     public void setPaymentMethod(PaymentMethod paymentMethod) {
         this.paymentMethod = paymentMethod;
+    }
+
+    public TransactionType getType() {
+        return type;
+    }
+
+    public void setType(TransactionType type) {
+        this.type = type;
+    }
+
+    public ExpenseCategory getCategory() {
+        return category;
+    }
+
+    public void setCategory(ExpenseCategory category) {
+        this.category = category;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 }

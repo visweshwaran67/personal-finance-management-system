@@ -38,7 +38,7 @@ axiosInstance.interceptors.response.use(
   },
   (error) => {
     if (!error.response) {
-      // Network error, CORS block (e.g. proxy 429/502/503 during cold start), or server not running
+      // Network error, CORS block, or backend waking up
       const networkError = new Error(
         `Unable to reach the backend server (${baseURL}). If the server is waking up from sleep, please wait 30–60 seconds and try again.`
       );
@@ -53,7 +53,6 @@ axiosInstance.interceptors.response.use(
     if (status === 401 && !isAuthLogin) {
       sessionStorage.removeItem('token');
       sessionStorage.removeItem('user');
-      // Dispatch event for reactive auth update across the app
       window.dispatchEvent(new CustomEvent('auth:session-expired'));
     }
 
@@ -67,7 +66,6 @@ axiosInstance.interceptors.response.use(
       message = data.message;
     } else if (status === 400) {
       if (data && typeof data === 'object') {
-        // Validation errors map: { amount: "must be positive", description: "is required" }
         fieldErrors = data;
         const messages = Object.values(data).filter((v) => typeof v === 'string');
         if (messages.length > 0) {
