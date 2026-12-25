@@ -24,8 +24,14 @@ public class User {
     @Column(name = "email", unique = true)
     private String email;
 
+    @Column(name = "email_verified")
+    private Boolean emailVerified;
+
     private String password;
     private String role;
+
+    @Column(name = "token_version")
+    private Long tokenVersion;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -34,6 +40,12 @@ public class User {
     protected void onCreate() {
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
+        }
+        if (this.tokenVersion == null) {
+            this.tokenVersion = 0L;
+        }
+        if (this.emailVerified == null) {
+            this.emailVerified = false;
         }
     }
 
@@ -61,6 +73,14 @@ public class User {
         this.email = email;
     }
 
+    public Boolean getEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(Boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
     public String getPassword() {
         return password;
     }
@@ -75,6 +95,14 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public Long getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(Long tokenVersion) {
+        this.tokenVersion = tokenVersion;
     }
 
     public LocalDateTime getCreatedAt() {

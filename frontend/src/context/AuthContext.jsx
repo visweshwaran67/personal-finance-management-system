@@ -3,9 +3,6 @@ import { authApi } from '../api/authApi';
 
 const AuthContext = createContext(null);
 
-/**
- * Safely parse JWT payload without external dependencies.
- */
 function parseJwtPayload(token) {
   if (!token) return null;
   try {
@@ -31,6 +28,7 @@ function buildUserFromPayload(payload, fallbackUsername = 'User') {
     id: null,
     username: payload?.sub || fallbackUsername,
     email: payload?.email || null,
+    emailVerified: false,
     role: payload?.role || 'USER',
     createdAt: null,
   };
@@ -50,7 +48,6 @@ export const AuthProvider = ({ children }) => {
   });
   const [loading, setLoading] = useState(true);
 
-  // Initialize and verify session on initial load
   useEffect(() => {
     const storedToken = sessionStorage.getItem('token');
     if (storedToken) {
@@ -74,7 +71,6 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  // Hydrate full safe profile (id, username, email, role, createdAt) when authenticated
   useEffect(() => {
     let cancelled = false;
     if (token && !user?.id) {
@@ -86,6 +82,7 @@ export const AuthProvider = ({ children }) => {
               id: profile.id ?? null,
               username: profile.username || user?.username || 'User',
               email: profile.email || null,
+              emailVerified: Boolean(profile.emailVerified),
               role: profile.role || user?.role || 'USER',
               createdAt: profile.createdAt || null,
             });
@@ -100,7 +97,6 @@ export const AuthProvider = ({ children }) => {
     };
   }, [token]);
 
-  // Listen for session expiration events from axios interceptor
   useEffect(() => {
     const handleSessionExpired = () => {
       setToken(null);
@@ -113,11 +109,6 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  /**
-   * Log in user
-   * @param {string} usernameOrEmail
-   * @param {string} password
-   */
   const login = async (usernameOrEmail, password) => {
     const data = await authApi.login({ username: usernameOrEmail, password });
     if (data && data.token) {
@@ -133,22 +124,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  /**
-   * Update authenticated user's username and refresh JWT in sessionStorage
-   * without forcing logout or page reload.
-   *
-   * @param {string} newUsername
-   */
-  const updateUsername = async (newUsername) => {
-    const updated = await authApi.updateUsername(newUsername);
+  const applyProfileResponse = (updated, fallbackUsername) => {
     if (updated?.token) {
       sessionStorage.setItem('token', updated.token);
       setToken(updated.token);
     }
     const nextUser = {
       id: updated.id ?? user?.id ?? null,
-      username: updated.username || newUsername,
+      username: updated.username || fallbackUsername || user?.username || 'User',
       email: updated.email ?? user?.email ?? null,
+      emailVerified: Boolean(updated.emailVerified),
       role: updated.role || user?.role || 'USER',
       createdAt: updated.createdAt ?? user?.createdAt ?? null,
     };
@@ -156,9 +141,24 @@ export const AuthProvider = ({ children }) => {
     return nextUser;
   };
 
-  /**
-   * Log out user and clean up session
-   */
+  const updateProfile = async (profileData) => {
+    const updated = await authApi.updateProfile(profileData);
+    return applyProfileResponse(updated, profileData.username);
+  };
+
+  const updateUsername = async (newUsername) => {
+    const updated = await authApi.updateUsername(newUsername);
+    return applyProfileResponse(updated, newUsername);
+  };
+
+  const changePassword = async (passwordData) => {
+    const result = await authApi.changePassword(passwordData);
+    sessionStorage.removeItem('token');
+    setToken(null);
+    setUser(null);
+    return result;
+  };
+
   const logout = () => {
     sessionStorage.removeItem('token');
     setToken(null);
@@ -171,7 +171,9 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!token,
     loading,
     login,
+    updateProfile,
     updateUsername,
+    changePassword,
     logout,
   };
 

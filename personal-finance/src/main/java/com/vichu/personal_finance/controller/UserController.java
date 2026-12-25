@@ -38,7 +38,12 @@ public class UserController {
     @PostMapping("/login")
     public LoginResponse login(@RequestBody LoginRequest loginRequest) {
         User user = userService.loginUser(loginRequest.getUsername(), loginRequest.getPassword());
-        String token = jwtService.generateToken(user.getUsername(), user.getRole(), user.getEmail());
+        String token = jwtService.generateToken(
+                user.getUsername(),
+                user.getRole(),
+                user.getEmail(),
+                user.getTokenVersion()
+        );
         return new LoginResponse(token);
     }
 

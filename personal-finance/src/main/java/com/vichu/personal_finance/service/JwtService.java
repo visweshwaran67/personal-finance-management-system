@@ -25,13 +25,18 @@ public class JwtService {
     }
 
     public String generateToken(String username, String role) {
-        return generateToken(username, role, null);
+        return generateToken(username, role, null, 0L);
     }
 
     public String generateToken(String username, String role, String email) {
+        return generateToken(username, role, email, 0L);
+    }
+
+    public String generateToken(String username, String role, String email, Long tokenVersion) {
         var builder = Jwts.builder()
             .subject(username)
             .claim("role", role)
+            .claim("tv", tokenVersion != null ? tokenVersion : 0L)
             .issuedAt(new Date())
             .expiration(
                 new Date(System.currentTimeMillis() + 1000L * 60 * 60)

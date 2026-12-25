@@ -2,6 +2,7 @@ package com.vichu.personal_finance.config;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +12,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.vichu.personal_finance.entity.User;
+import com.vichu.personal_finance.repository.UserRepository;
 import com.vichu.personal_finance.service.JwtService;
 
 import io.jsonwebtoken.Claims;
@@ -26,9 +29,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -69,6 +74,30 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     response.sendError(
                         HttpServletResponse.SC_UNAUTHORIZED,
                         "Invalid token claims"
+                    );
+                    return;
+                }
+
+                // Verify token version for session invalidation after password change
+                Optional<User> userOpt = userRepository.findByUsername(username);
+                if (userOpt.isEmpty()) {
+                    response.sendError(
+                        HttpServletResponse.SC_UNAUTHORIZED,
+                        "Invalid or expired token"
+                    );
+                    return;
+                }
+
+                Number tvClaim = claims.get("tv", Number.class);
+                long tokenVersion = tvClaim != null ? tvClaim.longValue() : 0L;
+                long currentVersion = userOpt.get().getTokenVersion() != null
+                    ? userOpt.get().getTokenVersion()
+                    : 0L;
+
+                if (tokenVersion != currentVersion) {
+                    response.sendError(
+                        HttpServletResponse.SC_UNAUTHORIZED,
+                        "Session invalidated. Please sign in again."
                     );
                     return;
                 }

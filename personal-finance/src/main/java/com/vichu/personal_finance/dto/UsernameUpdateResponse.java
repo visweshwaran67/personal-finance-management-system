@@ -7,6 +7,7 @@ public class UsernameUpdateResponse {
     private Long id;
     private String username;
     private String email;
+    private Boolean emailVerified;
     private String role;
     private LocalDateTime createdAt;
     private String token;
@@ -33,6 +34,14 @@ public class UsernameUpdateResponse {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public Boolean getEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(Boolean emailVerified) {
+        this.emailVerified = emailVerified;
     }
 
     public String getRole() {
