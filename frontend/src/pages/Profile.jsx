@@ -1,25 +1,120 @@
-import React from 'react';
-import { ShieldCheck, Sun, Moon, LogOut, User, Mail, Hash } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  ShieldCheck,
+  Sun,
+  Moon,
+  LogOut,
+  User,
+  Mail,
+  Hash,
+  Calendar,
+  Loader2,
+  AlertCircle,
+  Check,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import Toast from '../components/Toast';
+import { formatDisplayDate } from '../utils/date';
+
+const USERNAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 
 export const Profile = () => {
-  const { user, logout } = useAuth();
+  const { user, updateUsername, logout } = useAuth();
   const { theme, setTheme } = useTheme();
-  const usernameInitial = user?.username ? user.username.charAt(0).toUpperCase() : 'U';
+
+  const [usernameInput, setUsernameInput] = useState(user?.username || '');
+  const [fieldError, setFieldError] = useState(null);
+  const [apiError, setApiError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    setUsernameInput(user?.username || '');
+  }, [user?.username]);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast(null);
+    }, 4000);
+  };
+
+  const currentUsername = user?.username || '';
+  const trimmedInput = usernameInput.trim();
+  const hasChanges = trimmedInput !== currentUsername;
+
+  const validateUsername = (value) => {
+    if (!value) {
+      return 'Username is required.';
+    }
+    if (value.length < 3 || value.length > 50) {
+      return 'Username must be between 3 and 50 characters.';
+    }
+    if (!USERNAME_PATTERN.test(value)) {
+      return 'Username can only contain letters, numbers, dots, underscores, and hyphens.';
+    }
+    return null;
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setApiError(null);
+
+    const validationErr = validateUsername(trimmedInput);
+    if (validationErr) {
+      setFieldError(validationErr);
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await updateUsername(trimmedInput);
+      setFieldError(null);
+      showToast('Username updated successfully!');
+    } catch (err) {
+      setApiError(
+        err.normalizedMessage || 'Failed to update username. Please try again.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setUsernameInput(currentUsername);
+    setFieldError(null);
+    setApiError(null);
+  };
+
+  const usernameInitial = currentUsername ? currentUsername.charAt(0).toUpperCase() : 'U';
+  const createdDisplay = user?.createdAt
+    ? formatDisplayDate(String(user.createdAt).split('T')[0])
+    : 'Existing account';
 
   return (
     <div style={{ maxWidth: 760, margin: '0 auto' }}>
+      {toast && (
+        <div className="toast-container">
+          <Toast
+            type={toast.type}
+            message={toast.message}
+            onClose={() => setToast(null)}
+          />
+        </div>
+      )}
+
       <div className="dashboard-welcome">
         <div>
-          <h2 className="welcome-title">Account & Preferences</h2>
+          <h2 className="welcome-title">Profile Settings</h2>
           <p className="welcome-subtitle">
-            Manage your session and interface appearance settings.
+            Manage your account identity, view account details, and customize appearance.
           </p>
         </div>
       </div>
 
-      {/* Profile Overview Card */}
+      {/* Profile Overview & Username Update Card */}
       <div className="card" style={{ marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
           <div
@@ -43,7 +138,7 @@ export const Profile = () => {
 
           <div style={{ flex: 1, minWidth: 180 }}>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)' }}>
-              {user?.username || 'User'}
+              {currentUsername || 'User'}
             </h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
               <span className="badge badge-indigo">
@@ -63,14 +158,14 @@ export const Profile = () => {
           </button>
         </div>
 
-        {/* Account Details */}
+        {/* Account Metadata Strip */}
         <div
           style={{
             marginTop: '1.5rem',
             paddingTop: '1.25rem',
             borderTop: '1px solid var(--border-color)',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
             gap: '1rem',
           }}
         >
@@ -85,25 +180,118 @@ export const Profile = () => {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <User size={16} color="var(--text-muted)" />
-            <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Username</div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                {user?.username || '—'}
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <Mail size={16} color="var(--text-muted)" />
             <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Email</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Email (Read-only)</div>
               <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 {user?.email || 'Not provided'}
               </div>
             </div>
           </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <Calendar size={16} color="var(--text-muted)" />
+            <div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Member Since</div>
+              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                {createdDisplay}
+              </div>
+            </div>
+          </div>
         </div>
+
+        {/* Editable Username Form */}
+        <form
+          onSubmit={handleSave}
+          noValidate
+          style={{
+            marginTop: '1.5rem',
+            paddingTop: '1.5rem',
+            borderTop: '1px solid var(--border-color)',
+          }}
+        >
+          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.35rem' }}>
+            Edit Username
+          </h4>
+          <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+            Your username is displayed on your dashboard, navigation bar, and profile.
+          </p>
+
+          {apiError && (
+            <div className="alert alert-danger" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <AlertCircle size={18} style={{ flexShrink: 0 }} />
+              <span>{apiError}</span>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" htmlFor="profile-username">
+                Username <span style={{ color: 'var(--danger)' }}>*</span>
+              </label>
+              <input
+                id="profile-username"
+                type="text"
+                className={`form-control ${fieldError ? 'error' : ''}`}
+                value={usernameInput}
+                onChange={(e) => {
+                  setUsernameInput(e.target.value);
+                  if (fieldError) setFieldError(null);
+                  if (apiError) setApiError(null);
+                }}
+                placeholder="Enter your username"
+                disabled={isSaving}
+                maxLength={50}
+              />
+              {fieldError && <span className="form-error">{fieldError}</span>}
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" htmlFor="profile-email">
+                Email Address
+              </label>
+              <input
+                id="profile-email"
+                type="email"
+                className="form-control"
+                value={user?.email || 'Not provided'}
+                readOnly
+                disabled
+                style={{ opacity: 0.72, cursor: 'not-allowed' }}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={!hasChanges || isSaving}
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Check size={16} />
+                  <span>Save Changes</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleCancel}
+              disabled={!hasChanges || isSaving}
+            >
+              <X size={16} />
+              <span>Cancel</span>
+            </button>
+          </div>
+        </form>
       </div>
 
       {/* Appearance Settings Card */}

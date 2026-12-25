@@ -1,11 +1,14 @@
 package com.vichu.personal_finance.dto;
 
+import java.time.LocalDateTime;
+
 public class UserResponse {
 
     private Long id;
     private String username;
     private String email;
     private String role;
+    private LocalDateTime createdAt;
 
     public Long getId() {
         return id;
@@ -37,5 +40,13 @@ public class UserResponse {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 }

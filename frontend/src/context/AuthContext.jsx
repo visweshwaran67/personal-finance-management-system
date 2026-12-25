@@ -32,6 +32,7 @@ function buildUserFromPayload(payload, fallbackUsername = 'User') {
     username: payload?.sub || fallbackUsername,
     email: payload?.email || null,
     role: payload?.role || 'USER',
+    createdAt: null,
   };
 }
 
@@ -73,7 +74,7 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  // Hydrate full safe profile (id, username, email, role) when authenticated
+  // Hydrate full safe profile (id, username, email, role, createdAt) when authenticated
   useEffect(() => {
     let cancelled = false;
     if (token && !user?.id) {
@@ -86,6 +87,7 @@ export const AuthProvider = ({ children }) => {
               username: profile.username || user?.username || 'User',
               email: profile.email || null,
               role: profile.role || user?.role || 'USER',
+              createdAt: profile.createdAt || null,
             });
           }
         })
@@ -132,6 +134,29 @@ export const AuthProvider = ({ children }) => {
   };
 
   /**
+   * Update authenticated user's username and refresh JWT in sessionStorage
+   * without forcing logout or page reload.
+   *
+   * @param {string} newUsername
+   */
+  const updateUsername = async (newUsername) => {
+    const updated = await authApi.updateUsername(newUsername);
+    if (updated?.token) {
+      sessionStorage.setItem('token', updated.token);
+      setToken(updated.token);
+    }
+    const nextUser = {
+      id: updated.id ?? user?.id ?? null,
+      username: updated.username || newUsername,
+      email: updated.email ?? user?.email ?? null,
+      role: updated.role || user?.role || 'USER',
+      createdAt: updated.createdAt ?? user?.createdAt ?? null,
+    };
+    setUser(nextUser);
+    return nextUser;
+  };
+
+  /**
    * Log out user and clean up session
    */
   const logout = () => {
@@ -146,6 +171,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!token,
     loading,
     login,
+    updateUsername,
     logout,
   };
 
