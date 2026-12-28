@@ -12,6 +12,8 @@ public class ExpenseResponse {
     private Long id;
     private BigDecimal amount;
     private LocalDate date;
+    private String transactionTime;
+    private String dateTime;
     private String description;
     private PaymentMethod paymentMethod;
     private TransactionType type;
@@ -40,6 +42,22 @@ public class ExpenseResponse {
 
     public void setDate(LocalDate date) {
         this.date = date;
+    }
+
+    public String getTransactionTime() {
+        return transactionTime;
+    }
+
+    public void setTransactionTime(String transactionTime) {
+        this.transactionTime = transactionTime;
+    }
+
+    public String getDateTime() {
+        return dateTime;
+    }
+
+    public void setDateTime(String dateTime) {
+        this.dateTime = dateTime;
     }
 
     public String getDescription() {

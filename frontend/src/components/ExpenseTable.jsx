@@ -11,7 +11,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { formatINR } from '../utils/currency';
-import { formatDisplayDate } from '../utils/date';
+import { formatDisplayDate, formatDisplayTime } from '../utils/date';
 import { formatPaymentMethod } from '../utils/paymentMethod';
 import { formatCategory, getTransactionType } from '../utils/transactionMeta';
 
@@ -93,11 +93,18 @@ export const ExpenseTable = ({
             {expenses.map((expense) => (
               <tr key={expense.id}>
                 <td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Calendar size={14} color="var(--text-muted)" />
-                    <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
-                      {formatDisplayDate(expense.date)}
-                    </span>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
+                    <Calendar size={14} color="var(--text-muted)" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
+                      <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                        {formatDisplayDate(expense.date)}
+                      </span>
+                      {expense.transactionTime && (
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          {formatDisplayTime(expense.transactionTime)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </td>
                 <td>
@@ -175,7 +182,10 @@ export const ExpenseTable = ({
             <div className="expense-mobile-meta">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                 <Calendar size={13} color="var(--text-muted)" />
-                <span style={{ fontWeight: 600 }}>{formatDisplayDate(expense.date)}</span>
+                <span style={{ fontWeight: 600 }}>
+                  {formatDisplayDate(expense.date)}
+                  {expense.transactionTime ? ` • ${formatDisplayTime(expense.transactionTime)}` : ''}
+                </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                 <span className="badge badge-indigo">

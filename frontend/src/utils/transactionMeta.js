@@ -65,7 +65,7 @@ export function getTransactionType(item) {
  * @param {string} filename
  */
 export function exportTransactionsToCsv(transactions = [], filename = 'financeflow-transactions.csv') {
-  const headers = ['ID', 'Date', 'Type', 'Category', 'Description', 'Payment Method', 'Amount (INR)', 'Notes'];
+  const headers = ['ID', 'Date', 'Time', 'Type', 'Category', 'Description', 'Payment Method', 'Amount (INR)', 'Notes'];
 
   const escapeCsv = (val) => {
     const str = val === null || val === undefined ? '' : String(val);
@@ -78,6 +78,7 @@ export function exportTransactionsToCsv(transactions = [], filename = 'financefl
   const rows = transactions.map((t) => [
     t.id ?? '',
     t.date ?? '',
+    t.transactionTime ?? '',
     getTransactionType(t),
     formatCategory(t.category),
     t.description ?? '',

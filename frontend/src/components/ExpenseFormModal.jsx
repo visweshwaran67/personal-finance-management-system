@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Loader2, AlertCircle, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
-import { getTodayString } from '../utils/date';
+import { getNowDateTimeLocalString, toDateTimeLocalInput } from '../utils/date';
 import { PAYMENT_METHODS, isValidPaymentMethod } from '../utils/paymentMethod';
 import {
   EXPENSE_CATEGORIES,
@@ -21,7 +21,7 @@ export const ExpenseFormModal = ({
     category: 'FOOD',
     description: '',
     amount: '',
-    date: getTodayString(),
+    dateTime: getNowDateTimeLocalString(),
     paymentMethod: '',
     notes: '',
   });
@@ -37,7 +37,7 @@ export const ExpenseFormModal = ({
         category: initialData.category || (initialData.id ? defaultCat : 'FOOD'),
         description: initialData.description || '',
         amount: initialData.amount !== undefined ? String(initialData.amount) : '',
-        date: initialData.date || getTodayString(),
+        dateTime: toDateTimeLocalInput(initialData),
         paymentMethod: initialData.paymentMethod || '',
         notes: initialData.notes || '',
       });
@@ -47,7 +47,7 @@ export const ExpenseFormModal = ({
         category: 'FOOD',
         description: '',
         amount: '',
-        date: getTodayString(),
+        dateTime: getNowDateTimeLocalString(),
         paymentMethod: '',
         notes: '',
       });
@@ -91,8 +91,8 @@ export const ExpenseFormModal = ({
       }
     }
 
-    if (!formData.date) {
-      newErrors.date = 'Date is required';
+    if (!formData.dateTime || !formData.dateTime.includes('T')) {
+      newErrors.dateTime = 'Date and time are required';
     }
 
     if (!formData.paymentMethod) {
@@ -113,12 +113,16 @@ export const ExpenseFormModal = ({
     e.preventDefault();
     if (!validate()) return;
 
+    const normalizedDateTime = formData.dateTime.slice(0, 16);
+    const [datePart] = normalizedDateTime.split('T');
+
     onSubmit({
       type: formData.type,
       category: formData.category,
       description: formData.description.trim(),
       amount: Number(formData.amount),
-      date: formData.date,
+      date: datePart,
+      dateTime: normalizedDateTime,
       paymentMethod: formData.paymentMethod,
       notes: formData.notes.trim() || null,
     });
@@ -223,7 +227,7 @@ export const ExpenseFormModal = ({
               {errors.description && <span className="form-error">{errors.description}</span>}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.85rem' }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="expense-amount">
                   Amount (₹) <span style={{ color: 'var(--danger)' }}>*</span>
@@ -259,25 +263,25 @@ export const ExpenseFormModal = ({
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="expense-date">
-                  Date <span style={{ color: 'var(--danger)' }}>*</span>
+                <label className="form-label" htmlFor="expense-datetime">
+                  Date & Time <span style={{ color: 'var(--danger)' }}>*</span>
                 </label>
                 <input
-                  id="expense-date"
-                  type="date"
-                  className={`form-control ${errors.date ? 'error' : ''}`}
-                  value={formData.date}
+                  id="expense-datetime"
+                  type="datetime-local"
+                  className={`form-control ${errors.dateTime ? 'error' : ''}`}
+                  value={formData.dateTime}
                   onChange={(e) => {
-                    setFormData({ ...formData, date: e.target.value });
-                    if (errors.date) setErrors({ ...errors, date: null });
+                    setFormData({ ...formData, dateTime: e.target.value });
+                    if (errors.dateTime) setErrors({ ...errors, dateTime: null });
                   }}
                   disabled={isSubmitting}
                 />
-                {errors.date && <span className="form-error">{errors.date}</span>}
+                {errors.dateTime && <span className="form-error">{errors.dateTime}</span>}
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.85rem' }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="expense-category">
                   Category

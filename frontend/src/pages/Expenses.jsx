@@ -17,6 +17,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import { TableSkeleton } from '../components/SkeletonLoader';
 import Toast from '../components/Toast';
 import { formatINR } from '../utils/currency';
+import { compareExpensesByDateDesc } from '../utils/date';
 import {
   ALL_CATEGORIES,
   getTransactionType,
@@ -124,12 +125,10 @@ export const Expenses = () => {
 
     result.sort((a, b) => {
       if (sortBy === 'date-desc') {
-        const diff = new Date(b.date || 0) - new Date(a.date || 0);
-        return diff !== 0 ? diff : (b.id || 0) - (a.id || 0);
+        return compareExpensesByDateDesc(a, b);
       }
       if (sortBy === 'date-asc') {
-        const diff = new Date(a.date || 0) - new Date(b.date || 0);
-        return diff !== 0 ? diff : (a.id || 0) - (b.id || 0);
+        return compareExpensesByDateDesc(b, a);
       }
       if (sortBy === 'amount-desc') {
         return (Number(b.amount) || 0) - (Number(a.amount) || 0);

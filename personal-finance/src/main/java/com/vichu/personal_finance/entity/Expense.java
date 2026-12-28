@@ -2,6 +2,7 @@ package com.vichu.personal_finance.entity;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,6 +33,9 @@ public class Expense {
     private BigDecimal amount;
 
     private LocalDate date;
+
+    @Column(name = "transaction_time")
+    private LocalTime transactionTime;
 
     @NotBlank(message = "description is required")
     private String description;
@@ -76,6 +80,14 @@ public class Expense {
 
     public void setDate(LocalDate date) {
         this.date = date;
+    }
+
+    public LocalTime getTransactionTime() {
+        return transactionTime;
+    }
+
+    public void setTransactionTime(LocalTime transactionTime) {
+        this.transactionTime = transactionTime;
     }
 
     public String getDescription() {

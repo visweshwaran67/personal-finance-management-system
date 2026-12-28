@@ -1,5 +1,7 @@
 package com.vichu.personal_finance.service;
 
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,6 +21,8 @@ import com.vichu.personal_finance.repository.UserRepository;
 @Service
 public class ExpenseService {
 
+    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+
     private final ExpenseRepository expenseRepository;
     private final UserRepository userRepository;
 
@@ -33,7 +37,19 @@ public class ExpenseService {
 
     private void applyRequest(Expense expense, ExpenseRequest request) {
         expense.setAmount(request.getAmount());
-        expense.setDate(request.getDate());
+
+        if (request.getDateTime() != null) {
+            expense.setDate(request.getDateTime().toLocalDate());
+            expense.setTransactionTime(request.getDateTime().toLocalTime().truncatedTo(ChronoUnit.MINUTES));
+        } else {
+            expense.setDate(request.getDate());
+            expense.setTransactionTime(
+                request.getTransactionTime() != null
+                    ? request.getTransactionTime().truncatedTo(ChronoUnit.MINUTES)
+                    : null
+            );
+        }
+
         expense.setDescription(request.getDescription());
         expense.setPaymentMethod(request.getPaymentMethod());
         expense.setType(request.getType() != null ? request.getType() : TransactionType.EXPENSE);
@@ -47,6 +63,13 @@ public class ExpenseService {
         response.setId(expense.getId());
         response.setAmount(expense.getAmount());
         response.setDate(expense.getDate());
+        if (expense.getTransactionTime() != null) {
+            String formattedTime = expense.getTransactionTime().format(TIME_FORMATTER);
+            response.setTransactionTime(formattedTime);
+            if (expense.getDate() != null) {
+                response.setDateTime(expense.getDate() + "T" + formattedTime);
+            }
+        }
         response.setDescription(expense.getDescription());
         response.setPaymentMethod(expense.getPaymentMethod());
         response.setType(expense.getType() != null ? expense.getType() : TransactionType.EXPENSE);

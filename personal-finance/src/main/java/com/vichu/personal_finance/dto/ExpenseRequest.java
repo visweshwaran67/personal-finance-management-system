@@ -2,7 +2,10 @@ package com.vichu.personal_finance.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.vichu.personal_finance.entity.ExpenseCategory;
 import com.vichu.personal_finance.entity.PaymentMethod;
 import com.vichu.personal_finance.entity.TransactionType;
@@ -19,6 +22,12 @@ public class ExpenseRequest {
     private BigDecimal amount;
 
     private LocalDate date;
+
+    @JsonFormat(pattern = "HH:mm[:ss]")
+    private LocalTime transactionTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm[:ss]")
+    private LocalDateTime dateTime;
 
     @NotBlank
     private String description;
@@ -47,6 +56,22 @@ public class ExpenseRequest {
 
     public void setDate(LocalDate date) {
         this.date = date;
+    }
+
+    public LocalTime getTransactionTime() {
+        return transactionTime;
+    }
+
+    public void setTransactionTime(LocalTime transactionTime) {
+        this.transactionTime = transactionTime;
+    }
+
+    public LocalDateTime getDateTime() {
+        return dateTime;
+    }
+
+    public void setDateTime(LocalDateTime dateTime) {
+        this.dateTime = dateTime;
     }
 
     public String getDescription() {

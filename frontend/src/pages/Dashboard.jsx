@@ -140,7 +140,7 @@ export const Dashboard = () => {
   const selectedDateExpenses = useMemo(() => {
     return expenseOnlyRecords
       .filter((item) => item.date === selectedDate)
-      .sort((a, b) => (b.id || 0) - (a.id || 0));
+      .sort(compareExpensesByDateDesc);
   }, [expenseOnlyRecords, selectedDate]);
 
   const selectedDateTotal = useMemo(() => {
