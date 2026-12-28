@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertCircle,
-  Download,
 } from 'lucide-react';
 import { expenseApi } from '../api/expenseApi';
 import ExpenseTable from '../components/ExpenseTable';
@@ -21,7 +20,6 @@ import { compareExpensesByDateDesc } from '../utils/date';
 import {
   ALL_CATEGORIES,
   getTransactionType,
-  exportTransactionsToCsv,
 } from '../utils/transactionMeta';
 
 export const Expenses = () => {
@@ -199,15 +197,6 @@ export const Expenses = () => {
     }
   };
 
-  const handleExportCsv = () => {
-    if (filteredExpenses.length === 0) {
-      showToast('No transactions available to export.', 'error');
-      return;
-    }
-    exportTransactionsToCsv(filteredExpenses);
-    showToast(`Exported ${filteredExpenses.length} transactions to CSV.`);
-  };
-
   const clearFilters = () => {
     setSearchTerm('');
     setTypeFilter('ALL');
@@ -266,15 +255,6 @@ export const Expenses = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button
-            onClick={handleExportCsv}
-            className="btn btn-secondary"
-            title="Export filtered transactions to CSV"
-            aria-label="Export to CSV"
-          >
-            <Download size={15} />
-            <span>Export CSV</span>
-          </button>
           <button
             onClick={fetchExpenses}
             className="btn btn-secondary"
