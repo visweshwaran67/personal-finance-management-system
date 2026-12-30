@@ -148,7 +148,7 @@ export const ExpenseFormModal = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit} noValidate className="modal-form">
           <div className="modal-body">
             {serverError && (
               <div className="alert alert-danger" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -227,7 +227,7 @@ export const ExpenseFormModal = ({
               {errors.description && <span className="form-error">{errors.description}</span>}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.85rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '0.85rem' }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="expense-amount">
                   Amount (₹) <span style={{ color: 'var(--danger)' }}>*</span>
@@ -281,7 +281,7 @@ export const ExpenseFormModal = ({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.85rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '0.85rem' }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="expense-category">
                   Category
